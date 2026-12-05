@@ -373,7 +373,7 @@ async function badge() {
     if (canPredict(m) && !done.has(x.challenge_id + '_' + x.match_id)) todo++;
   }
   const mineQ = new Set(B.cq.a.filter(a => a.player_number === me.player_number).map(a => a.question_id));
-  const markedQ = new Set(B.cq.k.filter(k => (k.correct || []).length).map(k => k.question_id));
+  const markedQ = new Set(B.cq.k.map(k => k.question_id));
   const byMe = new Set(B.accepted.filter(i => i.challenges.created_by === me.player_number).map(i => i.challenge_id));
   for (const q of B.cq.q) {
     const closed = Date.parse(q.closes_at) <= Date.now();
@@ -1065,7 +1065,7 @@ const cnorm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 function customPredictCard(cid, ch, B) {
   const qs = B.cq.q.filter(q => q.challenge_id === cid).sort((a, b) => a.pos - b.pos);
   const open = qs.filter(q => Date.parse(q.closes_at) > Date.now());
-  const marked = new Set(B.cq.k.filter(k => (k.correct || []).length).map(k => k.question_id));
+  const marked = new Set(B.cq.k.map(k => k.question_id));
   const toMark = ch.created_by === me.player_number ? qs.filter(q => Date.parse(q.closes_at) <= Date.now() && !marked.has(q.id)) : [];
   if (!open.length && !toMark.length) return '';
   const mine = Object.fromEntries(B.cq.a.filter(a => a.player_number === me.player_number).map(a => [a.question_id, a.answer]));
@@ -1085,7 +1085,8 @@ function customPredictCard(cid, ch, B) {
       const choices = q.mode === 'options' ? q.options : given;
       CKO[q.id] = choices; CK[q.id] = CK[q.id] || new Set();
       h += `<div class="match"><b>${esc(q.text)}</b><div class="muted tiny">${q.points} point${q.points === 1 ? '' : 's'} · tick every answer that is correct</div>` +
-        (choices.length ? choices.map((c, j) => `<button class="ans ghost" id="ck_${q.id}_${j}" onclick="toggleKey(${q.id},${j})">${esc(c)}</button>`).join('') + `<button onclick="saveKey(${q.id})">Save the correct answer</button>` : '<div class="muted tiny">Nobody answered this one.</div>') + `</div>`;
+        choices.map((c, j) => `<button class="ans ghost" id="ck_${q.id}_${j}" onclick="toggleKey(${q.id},${j})">${esc(c)}</button>`).join('') +
+        `<button class="ans ghost" id="ck_${q.id}_n" onclick="toggleNone(${q.id})">None of the answers</button><button onclick="saveKey(${q.id})">Save the correct answer</button></div>`;
     }
   }
   return h + `</div></div>`;
@@ -1104,6 +1105,7 @@ async function saveCustom(cid) {
   if (error) return alert('Could not save. A deadline may have just passed. Please refresh the page and try again.');
   dropBundle();
   alert('Saved.');
+  main();
 }
 
 /* ---------- Custom challenges: results and the creator\'s marking ---------- */
@@ -1115,7 +1117,7 @@ function customScoreCard(cid, ch, B) {
   const qs = B.cq.q.filter(q => q.challenge_id === cid).sort((a, b) => a.pos - b.pos);
   if (!qs.length) return '';
   const keyOf = Object.fromEntries(B.cq.k.map(k => [k.question_id, k.correct || []]));
-  const marked = q => (keyOf[q.id] || []).length > 0;
+  const marked = q => q.id in keyOf;
   const ended = qs.every(marked);
   if (scoreView === 'ended' && !ended) return '';
   if (scoreView === 'active' && ended) return '';
@@ -1137,28 +1139,37 @@ function customScoreCard(cid, ch, B) {
     h += `<div class="match"><b>${esc(q.text)}</b> <span class="muted">${q.points} pt${q.points === 1 ? '' : 's'}</span>`;
     if (!closed) {
       const n = B.cq.done.filter(x => x.question_id === q.id).length;
-      h += `<div class="pick">${img('sticker_locked.webp', 20)} ${n} of ${members.length} answered <span class="muted">(answers stay hidden until ${kick(q.closes_at)})</span></div></div>`;
+      h += `<div class="pick">${img('sticker_locked.webp', 20)} ${n} of ${members.length} players have answered <span class="muted">(answers stay hidden until ${kick(q.closes_at)})</span></div></div>`;
       continue;
     }
     for (const mb of members) {
       const a = ansOf(q.id, mb.n);
       h += `<div class="pick">${esc(mb.name)}: ${a == null ? '<span class="muted">no answer</span>' : esc(a)}${marked(q) && a != null ? (right(q, mb.n) ? ` ✓ <b>+${q.points}</b>` : ' ✗') : ''}</div>`;
     }
-    if (marked(q)) h += `<div class="pick"><b>Correct:</b> ${keyOf[q.id].map(esc).join(', ')}</div>`;
+    if (marked(q)) h += `<div class="pick"><b>Correct:</b> ${keyOf[q.id].length ? keyOf[q.id].map(esc).join(', ') : 'none of the answers'}</div>`;
     else h += `<div class="pick muted">${ch.created_by === me.player_number ? 'Choose the correct answer in Predict.' : 'Waiting for ' + esc(creator) + ' to choose the correct answer.'}</div>`;
     h += `</div>`;
   }
   return h + `</div></div>`;
 }
 
+const NONE = '\u0000none';
 function toggleKey(qid, j) {
   const c = CKO[qid][j], s = CK[qid];
+  if (s.delete(NONE)) { const nb = $(`ck_${qid}_n`); if (nb) nb.className = 'ans ghost'; }
   s.has(c) ? s.delete(c) : s.add(c);
   const b = $(`ck_${qid}_${j}`); if (b) b.className = 'ans ' + (s.has(c) ? 'sel' : 'ghost');
 }
+function toggleNone(qid) {
+  const s = CK[qid], on = !s.has(NONE);
+  s.clear(); if (on) s.add(NONE);
+  (CKO[qid] || []).forEach((_, j) => { const b = $(`ck_${qid}_${j}`); if (b) b.className = 'ans ghost'; });
+  const nb = $(`ck_${qid}_n`); if (nb) nb.className = 'ans ' + (on ? 'sel' : 'ghost');
+}
 async function saveKey(qid) {
-  const correct = [...(CK[qid] || [])];
-  if (!correct.length) return alert('Tick at least one correct answer.');
+  const sel = CK[qid] || new Set();
+  if (!sel.size) return alert('Tick the correct answers, or choose "None of the answers".');
+  const correct = sel.has(NONE) ? [] : [...sel];
   const { error } = await SB.from('cq_keys').upsert({ question_id: qid, correct }, { onConflict: 'question_id' });
   if (error) return alert('Could not save: ' + error.message);
   dropBundle(); delete CK[qid];
