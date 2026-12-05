@@ -103,6 +103,27 @@
   .lcr{width:34px;height:34px;object-fit:contain;flex:0 0 34px}
   .ident{display:flex;align-items:center;gap:12px}
   .ident b{font-size:18px}
+  /* Middle page (categories) */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+  .tile{display:flex;flex-direction:column;align-items:stretch;gap:6px;background:#fff;border:3px solid #fff;border-radius:var(--radius);padding:8px;box-shadow:var(--shadow);cursor:pointer;margin:0;color:var(--ink);text-align:center;font-family:inherit;width:100%}
+  .tile .tphoto{display:block;position:relative;aspect-ratio:4/3;border-radius:12px;background:repeating-linear-gradient(45deg,#e8e2d2,#e8e2d2 8px,#f1ecdd 8px,#f1ecdd 16px);border:2px dashed #b9b19a;overflow:hidden}
+  .tile .tphoto img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+  .tile .tlab{font-weight:700;font-size:17px;line-height:1.15}
+  .tile .tsub{font-size:12px;font-weight:700;color:#fff;background:#6b6b6b;border-radius:10px;padding:2px 8px;align-self:center}
+  .tile.off{cursor:default;filter:grayscale(1);opacity:.8;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+  .tile:disabled{cursor:default}
+  /* Custom challenge builder */
+  .qf{background:#fff;border:3px solid #fff;border-radius:var(--radius);padding:12px;margin:12px 0;box-shadow:var(--shadow);color:var(--ink)}
+  .qn{display:inline-block;background:var(--pink);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;transform:rotate(-1.5deg)}
+  .ql{font-size:13px;font-weight:700;margin:10px 0 2px;color:var(--ink)}
+  .rowx{display:flex;gap:6px;align-items:center}
+  .rowx>*{width:auto;margin-top:0;margin-bottom:0}
+  .rowx>input{flex:1;min-width:0}
+  .qchip{position:sticky;bottom:8px;background:#14213d;color:#fff;border-radius:14px;padding:8px 12px;text-align:center;font-weight:700;box-shadow:0 4px 10px rgba(0,0,0,.35);z-index:5;margin-top:10px;text-shadow:none}
+  .qchip small{display:block;font-weight:500;opacity:.85;font-size:12px}
+  .qfoot{display:flex;gap:8px;margin-top:10px}
+  .qfoot>button{margin:0}
+  .ans{display:block;width:100%;text-align:left;margin:4px 0}
 </style>
 </head>
 <body>
@@ -119,7 +140,8 @@ const app = document.getElementById('app');
 let me = null, MAP = {}, scoreView = 'active';
 
 // Skin: every picture comes from skins/<name>/ so a new look is just a new folder.
-const SKIN = 'sticker';
+const SKINS = [{ id: 'sticker', name: 'Sticker' }];
+const SKIN = (() => { try { const k = localStorage.getItem('x21_skin'); return SKINS.some(x => x.id === k) ? k : 'sticker'; } catch (e) { return 'sticker'; } })();
 const ART = n => `skins/${SKIN}/${n}`;
 const img = (n, h, extra = '') => `<img src="${ART(n)}" alt="" style="height:${h}px;vertical-align:middle;${extra}">`;
 document.documentElement.style.setProperty('--pbanner', `url(${ART('banner_player.webp')})`);
@@ -298,22 +320,28 @@ async function bundle() {
   bunP = (async () => {
     const [, inv] = await Promise.all([
       loadAll(),
-      SB.from('invites').select('challenge_id,status,challenges(id,name,type,status,created_by)').eq('player_number', me.player_number)
+      SB.from('invites').select('challenge_id,status,challenges(id,name,type,status,created_by,kind)').eq('player_number', me.player_number)
     ]);
     const live = (inv.data || []).filter(i => i.challenges && i.challenges.status !== 'draft');
     const accepted = live.filter(i => i.status === 'accepted');
     const acc = accepted.map(i => i.challenge_id);
-    let cm = [], preds = [], mem = [], picked = [];
+    let cm = [], preds = [], mem = [], picked = [], cq = { q: [], a: [], k: [], done: [] };
     if (acc.length) {
-      const [a, b, c, d] = await Promise.all([
+      const [a, b, c, d, e] = await Promise.all([
         SB.from('challenge_matches').select('challenge_id,match_id').in('challenge_id', acc),
         SB.from('predictions').select('*').in('challenge_id', acc),
         SB.from('invites').select('challenge_id,player_number,players(name,pic)').in('challenge_id', acc).eq('status', 'accepted'),
-        SB.rpc('picked_status')
+        SB.rpc('picked_status'),
+        SB.from('cq_questions').select('*').in('challenge_id', acc).order('pos')
       ]);
-      cm = a.data || []; preds = b.data || []; mem = c.data || []; picked = d.data || [];
+      cm = a.data || []; preds = b.data || []; mem = c.data || []; picked = d.data || []; cq.q = e.data || [];
+      if (cq.q.length) {
+        const ids = cq.q.map(q => q.id);
+        const [x, y, z] = await Promise.all([SB.from('cq_answers').select('*').in('question_id', ids), SB.from('cq_keys').select('*').in('question_id', ids), SB.rpc('cq_answered')]);
+        cq.a = x.data || []; cq.k = y.data || []; cq.done = z.data || [];
+      }
     }
-    BUN = { pending: live.filter(i => i.status === 'pending'), accepted, cm, preds, mem, picked };
+    BUN = { pending: live.filter(i => i.status === 'pending'), accepted, cm, preds, mem, picked, cq };
     bunAt = Date.now();
     return BUN;
   })().finally(() => { bunP = null; });
@@ -344,6 +372,14 @@ async function badge() {
     if (m.ft_home != null && !seen.has(x.match_id)) results++;
     if (canPredict(m) && !done.has(x.challenge_id + '_' + x.match_id)) todo++;
   }
+  const mineQ = new Set(B.cq.a.filter(a => a.player_number === me.player_number).map(a => a.question_id));
+  const markedQ = new Set(B.cq.k.filter(k => (k.correct || []).length).map(k => k.question_id));
+  const byMe = new Set(B.accepted.filter(i => i.challenges.created_by === me.player_number).map(i => i.challenge_id));
+  for (const q of B.cq.q) {
+    const closed = Date.parse(q.closes_at) <= Date.now();
+    if (!closed && !mineQ.has(q.id)) todo++;
+    if (closed && byMe.has(q.challenge_id) && !markedQ.has(q.id)) todo++;
+  }
   return { invites: B.pending.length, results, todo };
 }
 
@@ -356,10 +392,10 @@ async function main() {
       <div style="flex:1">
         <b style="font-size:20px">${esc(me.name)}</b>
         <div class="muted" style="font-size:14px;margin-top:2px">Player number <b>${me.player_number}</b></div>
-        <button class="ghost small" onclick="copyNum()" style="margin-top:4px">Copy number</button>
+        <button class="ghost small" onclick="optionsScreen()" style="margin-top:4px">Options</button>
       </div>
     </div>
-    <button class="imgbtn" onclick="challengeScreen()"><img src="${ART('btn_setup.webp')}" alt="Set up a Challenge"></button>
+    <button class="imgbtn" onclick="categoryScreen()"><img src="${ART('btn_setup.webp')}" alt="Set up a Challenge"></button>
     <button class="imgbtn" id="b_pred" onclick="predictScreen()"><img src="${ART('btn_predict.webp')}" alt="Predict results of Challenges"></button>
     <button class="imgbtn" id="b_res" onclick="scoresScreen()"><img src="${ART('btn_results.webp')}" alt="View results of Challenges"></button>
     <button class="logout" onclick="logout()">Log out</button></div>`;
@@ -407,7 +443,7 @@ function newDraft() { return { cid: null, type: 11, name: '', matchIds: [], sel:
 
 function stepBar(step) {
   const t = (n, label, fn) => `<button class="${step === n ? 'sel' : 'ghost'} small" style="flex:1;margin:0" onclick="${fn}">${n}. ${label}</button>`;
-  return `<div class="row" style="gap:6px;margin-bottom:8px">${t(1, 'Select', 'challengeScreen()')}${t(2, 'Invite and send', 'goInvite()')}</div>`;
+  return `<div class="row" style="gap:6px;margin-bottom:8px">${t(1, 'Select', draft && draft.kind === 'custom' ? 'customBuilder()' : 'challengeScreen()')}${t(2, 'Invite and send', 'goInvite()')}</div>`;
 }
 
 async function challengeScreen() {
@@ -438,8 +474,8 @@ function readStep1() {
 }
 
 async function cancelDraft() {
-  if (draft && draft.cid) await SB.from('challenges').delete().eq('id', draft.cid);
-  draft = null; main();
+  if (draft && draft.cid) { if (draft.kind === 'custom') await SB.rpc('cancel_custom_draft', { p_cid: draft.cid }); else await SB.from('challenges').delete().eq('id', draft.cid); }
+  draft = null; cdraft = null; main();
 }
 
 // Creates the challenge as a hidden draft the first time, then keeps it in step with the form.
@@ -461,6 +497,7 @@ async function saveDraft() {
 }
 
 async function goInvite() {
+  if (draft && draft.kind === 'custom') return inviteScreen();
   if (!draft) return challengeScreen();
   readStep1();
   if (!(await saveDraft())) return;
@@ -549,7 +586,7 @@ async function editChallengers(cid) {
   const B = await bundle();
   const a = B.accepted.find(x => x.challenge_id === cid);
   if (!a || !canEdit(cid, a.challenges, B)) { alert('Changes are closed: the first match has started.'); return predictScreen(); }
-  draft = { ...newDraft(), cid, name: a.challenges.name, type: a.challenges.type, edit: true };
+  draft = { ...newDraft(), cid, name: a.challenges.name, type: a.challenges.type, kind: a.challenges.kind, edit: true };
   inviteScreen();
 }
 
@@ -583,7 +620,7 @@ async function sendAll() {
     const { error } = await SB.from('challenges').update({ status: 'open' }).eq('id', draft.cid);
     if (error) return fail(error);
   }
-  const done = { name: draft.name, type: draft.type, n: draft.matchIds.length, token, edit: !!draft.edit };
+  const done = { name: draft.name, type: draft.type, kind: draft.kind, n: draft.kind === 'custom' ? ((BUN && BUN.cq.q.filter(q => q.challenge_id === draft.cid).length) || (cdraft ? cdraft.qs.length : 0)) : draft.matchIds.length, token, edit: !!draft.edit };
   draft = null; dropBundle();
   sentScreen(done);
 }
@@ -592,7 +629,7 @@ function sentScreen(d) {
   app.innerHTML = `
     <div class="card" style="text-align:center">${img('sticker_invite.webp', 96)}
       <h2 style="margin:6px 0">${d.edit ? 'Saved' : 'Sent'}</h2>
-      <div><b>${esc(d.name)}</b> — ${d.type}${d.n ? ` · ${d.n} match${d.n === 1 ? '' : 'es'}` : ''}</div>
+      <div><b>${esc(d.name)}</b>${d.kind === 'custom' ? '' : ' — ' + d.type}${d.n ? ` · ${d.n} ${d.kind === 'custom' ? 'question' : 'match'}${d.n === 1 ? '' : d.kind === 'custom' ? 's' : 'es'}` : ''}</div>
     </div>
     ${d.token ? `<button onclick="shareLink('${d.token}','${esc(d.name).replace(/'/g, '')}')">Send link</button>` : ''}
     <button class="ghost" onclick="${d.edit ? 'predictScreen()' : 'main()'}">Done</button>`;
@@ -624,7 +661,7 @@ async function predictScreen() {
   const { pending, accepted } = B;
   let h = `<div class="sec">Invitations</div>`;
   h += pending.length
-    ? pending.map(i => `<div class="card"><b>${esc(i.challenges.name)}</b> (${i.challenges.type})
+    ? pending.map(i => `<div class="card"><b>${esc(i.challenges.name)}</b>${i.challenges.kind === 'custom' ? '' : ' (' + i.challenges.type + ')'}
         <div class="row">
           <button onclick="respond(${i.challenge_id},'accepted')">Accept</button>
           <button class="ghost" onclick="respond(${i.challenge_id},'declined')">Decline</button>
@@ -649,10 +686,12 @@ async function respond(cid, status) {
 // The organiser can change the players until the first match of the challenge kicks off.
 function canEdit(cid, ch, B) {
   if (ch.created_by !== me.player_number) return false;
+  if (ch.kind === 'custom') return B.cq.q.filter(q => q.challenge_id === cid).every(q => Date.parse(q.closes_at) > Date.now());
   return B.cm.filter(x => x.challenge_id === cid).every(x => MAP[x.match_id] && Date.parse(MAP[x.match_id].kickoff) > Date.now());
 }
 
 function predictCard(cid, ch, B) {
+  if (ch.kind === 'custom') return customPredictCard(cid, ch, B);
   const ms = B.cm.filter(x => x.challenge_id === cid).map(x => MAP[x.match_id]).filter(Boolean).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   const open = ms.filter(canPredict);
   if (!open.length) return '';
@@ -799,6 +838,7 @@ async function scoresScreen() {
 function setView(v) { scoreView = v; scoresScreen(); }
 
 function scoreCard(cid, ch, B) {
+  if (ch.kind === 'custom') return customScoreCard(cid, ch, B);
   const ms = B.cm.filter(x => x.challenge_id === cid).map(x => MAP[x.match_id]).filter(Boolean).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   if (!ms.length) return '';
   const played = ms.filter(m => m.ft_home != null);
@@ -844,6 +884,285 @@ function scoreCard(cid, ch, B) {
     h += `</div>`;
   }
   return h + `</div></div>`;
+}
+
+/* ---------- Options ---------- */
+
+function optionsScreen() {
+  app.innerHTML = `<div class="sec" style="margin-top:0">Options</div>
+    <div class="card"><b>Skin</b>
+      <div class="muted" style="margin-bottom:6px">Choose how the game looks.</div>
+      ${SKINS.map(k => `<button class="${k.id === SKIN ? 'sel' : 'ghost'}" onclick="setSkin('${k.id}')">${esc(k.name)}${k.id === SKIN ? ' ✓' : ''}</button>`).join('')}
+      <button class="ghost" disabled style="opacity:.55">More skins coming soon</button>
+    </div>` + back();
+}
+function setSkin(id) { try { localStorage.setItem('x21_skin', id); } catch (e) {} location.reload(); }
+
+/* ---------- Middle page: what do you want to predict? ---------- */
+
+const catTile = (label, sub, on, click, photo) => `<button class="tile ${on ? 'on' : 'off'}" ${on ? `onclick="${click}"` : 'disabled'}>
+  <span class="tphoto"><img src="cats/${photo}.webp" alt="" onerror="this.remove()"></span>
+  <span class="tlab">${label}</span>${sub ? `<span class="tsub">${sub}</span>` : ''}</button>`;
+
+function categoryScreen() {
+  draft = null; cdraft = null;
+  app.innerHTML = `<div class="sec" style="margin-top:0">What do you want to predict?</div>
+    <div class="tiles">
+      ${catTile('Football', '', true, 'challengeScreen()', 'football')}
+      ${catTile('Tennis', 'coming soon', false, '', 'tennis')}
+      ${catTile('Reality shows', 'coming soon', false, '', 'reality')}
+      ${catTile('Create Your Challenge', '', true, 'customBuilder()', 'custom')}
+    </div>` + back();
+}
+
+/* ---------- Create a Challenge: question builder ---------- */
+
+let cdraft = null;   // { cid, name, qs:[{text, mode, options[], points, closes, evalMode, key}] }
+const pad2 = n => String(n).padStart(2, '0');
+const localIso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const tomorrow8pm = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(20, 0, 0, 0); return localIso(d); };
+const qTotal = () => cdraft.qs.reduce((t, q) => t + (parseInt(q.points, 10) || 0), 0);
+// A gentle suggestion that tends to land on 11 and then 21; the creator can type anything.
+function suggestPts() { const t = qTotal(); return t < 11 ? Math.min(11 - t, 5) : t < 21 ? Math.min(21 - t, 5) : 1; }
+const newQ = (pts, closes) => ({ text: '', mode: 'options', options: ['', ''], points: String(pts), closes: closes || tomorrow8pm(), evalMode: 'creator', key: '' });
+
+function customBuilder() {
+  if (!cdraft) cdraft = { cid: null, name: '', qs: [] };
+  if (!cdraft.qs.length) cdraft.qs.push(newQ(suggestPts()));
+  drawBuilder();
+}
+
+function totalChip() {
+  const t = qTotal();
+  const msg = (t === 11 || t === 21) ? 'a perfect total' : '11 or 21 is a nice total, but any total works';
+  return `<b>Total: ${t} point${t === 1 ? '' : 's'}</b> · ${msg}`;
+}
+
+function qFrame(q, i) {
+  const n = cdraft.qs.length;
+  const clean = q.options.map(o => o.trim()).filter(Boolean);
+  const optsHtml = q.mode === 'options'
+    ? q.options.map((o, j) => `<div class="rowx" style="margin:4px 0"><input placeholder="Answer ${j + 1}" maxlength="60" value="${esc(o)}" oninput="cq(${i},'o',${j},this.value)">${q.options.length > 2 ? `<button class="ghost small" onclick="cqRmOpt(${i},${j})">✕</button>` : ''}</div>`).join('')
+      + (q.options.length < 15 ? `<button class="ghost small" onclick="cqAddOpt(${i})">+ Add answer</button>` : '')
+    : `<div class="muted tiny" style="margin:4px 0">Players type their own answer. After the deadline you tick which answers are correct.</div>`;
+  const keyHtml = q.evalMode === 'preset'
+    ? (q.mode === 'options'
+        ? `<select onchange="cq(${i},'key',0,this.value)"><option value="">Choose the correct answer</option>${clean.map(o => `<option value="${esc(o)}" ${q.key === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+        : `<input placeholder="The correct answer" maxlength="80" value="${esc(q.key)}" oninput="cq(${i},'key',0,this.value)">`)
+      + `<div class="muted tiny">Hidden from players until the deadline.</div>`
+    : '';
+  return `<div class="qf"><div class="chead"><span class="qn">Question ${i + 1}</span></div>
+    <div class="ql">What do challengers answer?</div>
+    <input placeholder="e.g. Who wins immunity this week?" maxlength="200" value="${esc(q.text)}" oninput="cq(${i},'text',0,this.value)">
+    <div class="ql">Possible answers</div>
+    <div class="rowx"><button class="${q.mode === 'options' ? 'sel' : 'ghost'} small" style="flex:1" onclick="cqMode(${i},'options')">Pick from a list</button><button class="${q.mode === 'free' ? 'sel' : 'ghost'} small" style="flex:1" onclick="cqMode(${i},'free')">Players type</button></div>
+    ${optsHtml}
+    <div class="rowx" style="margin-top:6px;align-items:flex-start"><div style="flex:1"><div class="ql">Points</div><input inputmode="numeric" maxlength="2" value="${esc(q.points)}" oninput="cq(${i},'points',0,this.value)"></div>
+      <div style="flex:2"><div class="ql">Closes</div><input type="datetime-local" value="${esc(q.closes)}" onchange="cq(${i},'closes',0,this.value)"></div></div>
+    <div class="ql">Who decides the correct answer?</div>
+    <div class="rowx"><button class="${q.evalMode === 'creator' ? 'sel' : 'ghost'} small" style="flex:1" onclick="cqEval(${i},'creator')">Me, after the deadline</button><button class="${q.evalMode === 'preset' ? 'sel' : 'ghost'} small" style="flex:1" onclick="cqEval(${i},'preset')">I set it now</button></div>
+    ${keyHtml}
+    <div class="qfoot"><button class="ghost small" style="flex:1" onclick="cqCopy(${i})" ${n >= 11 ? 'disabled' : ''}>Copy this question</button>${n > 1 ? `<button class="ghost small" onclick="cqRemove(${i})">Remove</button>` : ''}</div></div>`;
+}
+
+function drawBuilder() {
+  const n = cdraft.qs.length;
+  app.innerHTML = `<div class="sec" style="margin-top:0">Create Your Challenge</div>
+    <input id="cqname" placeholder="Name of the challenge" maxlength="60" value="${esc(cdraft.name)}" oninput="cdraft.name=this.value">
+    ${cdraft.qs.map(qFrame).join('')}
+    <div class="onbg" id="qchip" style="text-align:center;font-size:15px;margin:10px 2px">${totalChip()}</div>
+    <button class="ghost" onclick="cqAdd()" ${n >= 11 ? 'disabled' : ''}>+ Add a question</button>
+    <button onclick="goInviteCustom()" style="margin-top:10px">Next: invite players →</button>
+    <button class="ghost" onclick="cancelCustom()">Cancel</button>`;
+}
+
+function cq(i, f, j, v) {
+  const q = cdraft.qs[i];
+  if (f === 'o') q.options[j] = v;
+  else if (f === 'points') { q.points = v.replace(/\D/g, '').slice(0, 2); const e = $('qchip'); if (e) e.innerHTML = totalChip(); }
+  else q[f] = v;
+}
+function cqMode(i, m) { cdraft.qs[i].mode = m; cdraft.qs[i].key = ''; drawBuilder(); }
+function cqEval(i, m) { cdraft.qs[i].evalMode = m; cdraft.qs[i].key = ''; drawBuilder(); }
+function cqAddOpt(i) { cdraft.qs[i].options.push(''); drawBuilder(); }
+function cqRmOpt(i, j) { const q = cdraft.qs[i]; q.key = q.key === q.options[j].trim() ? '' : q.key; q.options.splice(j, 1); drawBuilder(); }
+function cqAdd() { if (cdraft.qs.length >= 11) return; const last = cdraft.qs[cdraft.qs.length - 1]; cdraft.qs.push(newQ(suggestPts(), last && last.closes)); drawBuilder(); window.scrollTo(0, document.body.scrollHeight); }
+function cqCopy(i) { if (cdraft.qs.length >= 11) return; const c = JSON.parse(JSON.stringify(cdraft.qs[i])); cdraft.qs.splice(i + 1, 0, c); drawBuilder(); }
+function cqRemove(i) { if (cdraft.qs.length > 1) { cdraft.qs.splice(i, 1); drawBuilder(); } }
+
+async function cancelCustom() {
+  if (cdraft && cdraft.cid) await SB.rpc('cancel_custom_draft', { p_cid: cdraft.cid });
+  cdraft = null; draft = null; main();
+}
+
+function cqProblem() {
+  if (!cdraft.qs.length) return 'Add at least one question.';
+  for (let i = 0; i < cdraft.qs.length; i++) {
+    const q = cdraft.qs[i], w = `Question ${i + 1}: `;
+    const opts = q.options.map(o => o.trim()).filter(Boolean);
+    if (!q.text.trim()) return w + 'write the question.';
+    if (q.mode === 'options') {
+      if (opts.length < 2) return w + 'give at least 2 possible answers.';
+      if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) return w + 'two answers are the same.';
+    }
+    const pt = parseInt(q.points, 10);
+    if (!(pt >= 1 && pt <= 11)) return w + 'points must be between 1 and 11.';
+    const t = Date.parse(q.closes);
+    if (!t || t <= Date.now()) return w + 'choose a closing time in the future.';
+    if (q.evalMode === 'preset') {
+      if (!q.key.trim()) return w + 'set the correct answer, or choose "Me, after the deadline".';
+      if (q.mode === 'options' && !opts.includes(q.key.trim())) return w + 'the correct answer must be one of the possible answers.';
+    }
+  }
+  return null;
+}
+
+// Creates (or updates) the hidden draft and its questions, then moves on to the same invite step as football.
+async function saveCustomDraft() {
+  const err = cqProblem();
+  if (err) { alert(err); return false; }
+  const name = (cdraft.name || '').trim() || 'Challenge';
+  if (!cdraft.cid) {
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const { data: ch, error } = await SB.from('challenges').insert({ code, type: 0, kind: 'custom', name, created_by: me.player_number, status: 'draft' }).select().single();
+    if (error) { alert('Error: ' + error.message); return false; }
+    cdraft.cid = ch.id;
+    const r = await SB.from('invites').insert({ challenge_id: ch.id, player_number: me.player_number, status: 'accepted' });
+    if (r.error) { alert('Error: ' + r.error.message); return false; }
+  } else {
+    await SB.from('challenges').update({ name }).eq('id', cdraft.cid);
+    const { error } = await SB.from('cq_questions').delete().eq('challenge_id', cdraft.cid);
+    if (error) { alert('Error: ' + error.message); return false; }
+  }
+  const rows = cdraft.qs.map((q, i) => ({
+    challenge_id: cdraft.cid, pos: i + 1, text: q.text.trim(), mode: q.mode,
+    options: q.mode === 'options' ? q.options.map(o => o.trim()).filter(Boolean) : [],
+    points: parseInt(q.points, 10), closes_at: new Date(q.closes).toISOString(), eval: q.evalMode
+  }));
+  const { data: ins, error } = await SB.from('cq_questions').insert(rows).select('id,pos');
+  if (error) { alert('Error: ' + error.message); return false; }
+  const keys = (ins || []).map(r => ({ r, q: cdraft.qs[r.pos - 1] })).filter(x => x.q.evalMode === 'preset').map(x => ({ question_id: x.r.id, correct: [x.q.key.trim()] }));
+  if (keys.length) {
+    const k = await SB.from('cq_keys').insert(keys);
+    if (k.error) { alert('Error: ' + k.error.message); return false; }
+  }
+  return true;
+}
+
+async function goInviteCustom() {
+  if (!(await saveCustomDraft())) return;
+  draft = { ...newDraft(), cid: cdraft.cid, name: (cdraft.name || '').trim() || 'Challenge', type: 0, kind: 'custom' };
+  dropBundle();
+  inviteScreen();
+}
+
+/* ---------- Custom challenges: answering ---------- */
+
+const CA = {};     // current answer per question while the card is open
+const CQO = {};    // options per question (for the buttons)
+const cnorm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+function customPredictCard(cid, ch, B) {
+  const qs = B.cq.q.filter(q => q.challenge_id === cid).sort((a, b) => a.pos - b.pos);
+  const open = qs.filter(q => Date.parse(q.closes_at) > Date.now());
+  const marked = new Set(B.cq.k.filter(k => (k.correct || []).length).map(k => k.question_id));
+  const toMark = ch.created_by === me.player_number ? qs.filter(q => Date.parse(q.closes_at) <= Date.now() && !marked.has(q.id)) : [];
+  if (!open.length && !toMark.length) return '';
+  const mine = Object.fromEntries(B.cq.a.filter(a => a.player_number === me.player_number).map(a => [a.question_id, a.answer]));
+  let h = `<div class="cardv"><div class="in"><div class="chead"><span><b>${esc(ch.name)}</b></span>${canEdit(cid, ch, B) ? `<button class="ghost small editbtn" onclick="editChallengers(${cid})">Edit challengers</button>` : ''}</div>`;
+  for (const q of open) {
+    CQO[q.id] = q.options; if (!(q.id in CA)) CA[q.id] = mine[q.id] ?? '';
+    h += `<div class="match"><b>${esc(q.text)}</b><div class="muted tiny">${q.points} point${q.points === 1 ? '' : 's'} · closes ${kick(q.closes_at)}</div>`;
+    h += q.mode === 'options'
+      ? q.options.map((o, j) => `<button class="ans ${CA[q.id] === o ? 'sel' : 'ghost'}" data-q="${q.id}" onclick="pickOpt(${q.id},${j})">${esc(o)}</button>`).join('')
+      : `<input id="ca_${q.id}" maxlength="80" placeholder="Type your answer" value="${esc(CA[q.id])}" oninput="CA[${q.id}]=this.value">`;
+    h += `</div>`;
+  }
+  if (open.length) h += `<button onclick="saveCustom(${cid})" style="margin-top:8px">Save answers</button>`;
+  if (toMark.length) {
+    for (const q of toMark) {
+      const given = [...new Map(B.cq.a.filter(a => a.question_id === q.id).map(a => [cnorm(a.answer), a.answer])).values()];
+      const choices = q.mode === 'options' ? q.options : given;
+      CKO[q.id] = choices; CK[q.id] = CK[q.id] || new Set();
+      h += `<div class="match"><b>${esc(q.text)}</b><div class="muted tiny">${q.points} point${q.points === 1 ? '' : 's'} · tick every answer that is correct</div>` +
+        (choices.length ? choices.map((c, j) => `<button class="ans ghost" id="ck_${q.id}_${j}" onclick="toggleKey(${q.id},${j})">${esc(c)}</button>`).join('') + `<button onclick="saveKey(${q.id})">Save the correct answer</button>` : '<div class="muted tiny">Nobody answered this one.</div>') + `</div>`;
+    }
+  }
+  return h + `</div></div>`;
+}
+
+function pickOpt(qid, j) {
+  CA[qid] = CQO[qid][j];
+  document.querySelectorAll(`[data-q="${qid}"]`).forEach((b, k) => { b.className = 'ans ' + (k === j ? 'sel' : 'ghost'); });
+}
+
+async function saveCustom(cid) {
+  const open = (BUN ? BUN.cq.q : []).filter(q => q.challenge_id === cid && Date.parse(q.closes_at) > Date.now());
+  const rows = open.filter(q => String(CA[q.id] ?? '').trim()).map(q => ({ question_id: q.id, player_number: me.player_number, answer: String(CA[q.id]).trim().slice(0, 80), updated_at: new Date().toISOString() }));
+  if (!rows.length) return alert('Nothing to save yet.');
+  const { error } = await SB.from('cq_answers').upsert(rows, { onConflict: 'question_id,player_number' });
+  if (error) return alert('Could not save. A deadline may have just passed. Please refresh the page and try again.');
+  dropBundle();
+  alert('Saved.');
+}
+
+/* ---------- Custom challenges: results and the creator\'s marking ---------- */
+
+const CK = {};   // answers the creator has ticked as correct, per question
+const CKO = {};  // the choices on offer, per question
+
+function customScoreCard(cid, ch, B) {
+  const qs = B.cq.q.filter(q => q.challenge_id === cid).sort((a, b) => a.pos - b.pos);
+  if (!qs.length) return '';
+  const keyOf = Object.fromEntries(B.cq.k.map(k => [k.question_id, k.correct || []]));
+  const marked = q => (keyOf[q.id] || []).length > 0;
+  const ended = qs.every(marked);
+  if (scoreView === 'ended' && !ended) return '';
+  if (scoreView === 'active' && ended) return '';
+  const members = B.mem.filter(x => x.challenge_id === cid).map(x => ({ n: x.player_number, name: x.players?.name || '?' }));
+  const ansOf = (qid, n) => (B.cq.a.find(a => a.question_id === qid && a.player_number === n) || {}).answer;
+  const right = (q, n) => { const a = ansOf(q.id, n); return a != null && (keyOf[q.id] || []).map(cnorm).includes(cnorm(a)); };
+  const maxPts = qs.filter(marked).reduce((t, q) => t + q.points, 0);
+  const rows = members.map(mb => ({ ...mb, total: qs.filter(marked).reduce((t, q) => t + (right(q, mb.n) ? q.points : 0), 0) })).sort((a, b) => b.total - a.total);
+  const ranked = rows.map(r => ({ ...r, rank: new Set(rows.filter(o => o.total > r.total).map(o => o.total)).size + 1, pct: maxPts ? Math.round(r.total * 100 / maxPts) : 0 }));
+  const creator = (members.find(m => m.n === ch.created_by) || {}).name || 'the organiser';
+
+  let h = `<div class="cardv"><div class="in"><b>${esc(ch.name)}</b>
+    <span class="muted">${ended ? img('sticker_ended.webp', 22) + ' ended' : `(${qs.filter(marked).length}/${qs.length} marked)`}</span>
+    <table><tr><th>#</th><th>Player</th><th>Points</th><th>%</th></tr>
+      ${ranked.map(r => `<tr><td>${r.total > 0 && r.rank <= 3 ? img('medal_' + r.rank + '.webp', 28) : r.rank}</td><td>${esc(r.name)}</td><td>${r.total}</td><td>${maxPts ? r.pct + '%' : '–'}</td></tr>`).join('')}
+    </table>`;
+  for (const q of qs) {
+    const closed = Date.parse(q.closes_at) <= Date.now();
+    h += `<div class="match"><b>${esc(q.text)}</b> <span class="muted">${q.points} pt${q.points === 1 ? '' : 's'}</span>`;
+    if (!closed) {
+      const n = B.cq.done.filter(x => x.question_id === q.id).length;
+      h += `<div class="pick">${img('sticker_locked.webp', 20)} ${n} of ${members.length} answered <span class="muted">(answers stay hidden until ${kick(q.closes_at)})</span></div></div>`;
+      continue;
+    }
+    for (const mb of members) {
+      const a = ansOf(q.id, mb.n);
+      h += `<div class="pick">${esc(mb.name)}: ${a == null ? '<span class="muted">no answer</span>' : esc(a)}${marked(q) && a != null ? (right(q, mb.n) ? ` ✓ <b>+${q.points}</b>` : ' ✗') : ''}</div>`;
+    }
+    if (marked(q)) h += `<div class="pick"><b>Correct:</b> ${keyOf[q.id].map(esc).join(', ')}</div>`;
+    else h += `<div class="pick muted">${ch.created_by === me.player_number ? 'Choose the correct answer in Predict.' : 'Waiting for ' + esc(creator) + ' to choose the correct answer.'}</div>`;
+    h += `</div>`;
+  }
+  return h + `</div></div>`;
+}
+
+function toggleKey(qid, j) {
+  const c = CKO[qid][j], s = CK[qid];
+  s.has(c) ? s.delete(c) : s.add(c);
+  const b = $(`ck_${qid}_${j}`); if (b) b.className = 'ans ' + (s.has(c) ? 'sel' : 'ghost');
+}
+async function saveKey(qid) {
+  const correct = [...(CK[qid] || [])];
+  if (!correct.length) return alert('Tick at least one correct answer.');
+  const { error } = await SB.from('cq_keys').upsert({ question_id: qid, correct }, { onConflict: 'question_id' });
+  if (error) return alert('Could not save: ' + error.message);
+  dropBundle(); delete CK[qid];
+  predictScreen();
 }
 
 /* ---------- Matches & results (admin, reached via #admin) ---------- */
