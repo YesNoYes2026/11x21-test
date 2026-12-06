@@ -217,7 +217,10 @@ const AR = {
  "closes {time}": "يُغلق {time}",
  "tick every answer that is correct": "حدّد كل إجابة صحيحة",
  "Total: {n}": "المجموع: {n}",
- "Your player number is {n}. Please log in with it and your PIN.": "رقم لاعبك هو {n}. سجّل الدخول به أو باسمك مع رقمك السري."
+ "Your player number is {n}. Please log in with it and your PIN.": "رقم لاعبك هو {n}. سجّل الدخول به أو باسمك مع رقمك السري.",
+ "Sporty": "رياضي",
+ "Fun (light)": "مرح (فاتح)",
+ "Sophisticated (dark)": "أنيق (داكن)"
 };
 const AR_CLUBS = {
  "A.Villa": "أستون فيلا",
