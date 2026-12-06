@@ -80,13 +80,19 @@
   .pcard .muted{color:#fff}
   /* Profile banner: everything is sized from the banner height (--hb), so it always fits */
   .pcard{--hb:calc(var(--w)*var(--pw)/var(--pasp));--pwid:calc(var(--w)*var(--pw))}
-  html[data-skin=fun],html[data-skin=dark]{--pw:.92;--pasp:3.52;--avx:.184;--tx:.43;--avs:.7}
+  html[data-skin=fun],html[data-skin=dark],html[data-skin=sketch]{--pw:.92;--pasp:3.52;--avx:.184;--tx:.43;--avs:.7;--avy:46%;--pr:.04}
+  html[data-skin=sketch]{--pasp:3.0;--avx:.163;--tx:.31;--avs:.64;--avy:55%;--pr:.17}
   html[data-skin=dark]{--pasp:3.48;--avx:.163;--tx:.385}
   /* these two banners have their own picture ring and badge: the avatar sits inside the ring, the name starts after the badge */
-  html[data-skin=fun] .pcard,html[data-skin=dark] .pcard{position:relative;direction:ltr;padding:0 calc(var(--pwid)*.04) 0 calc(var(--pwid)*var(--tx))}
-  html[data-skin=fun] .pcard>span:first-child,html[data-skin=dark] .pcard>span:first-child{position:absolute!important;left:calc(var(--pwid)*var(--avx));top:46%;transform:translate(-50%,-50%)}
-  html[data-skin=fun] .pcard,html[data-skin=fun] .pcard .muted{color:#14213d}
-  html[data-skin=fun] .pcard .ptxt,html[data-skin=dark] .pcard .ptxt{unicode-bidi:plaintext}
+  html[data-skin=fun] .pcard,html[data-skin=dark] .pcard,html[data-skin=sketch] .pcard{position:relative;direction:ltr;padding:0 calc(var(--pwid)*var(--pr)) 0 calc(var(--pwid)*var(--tx))}
+  html[data-skin=fun] .pcard>span:first-child,html[data-skin=dark] .pcard>span:first-child,html[data-skin=sketch] .pcard>span:first-child{position:absolute!important;left:calc(var(--pwid)*var(--avx));top:var(--avy);transform:translate(-50%,-50%)}
+  html[data-skin=sketch] .pcard>span:first-child img{background:#fff;border-radius:50%}
+  html[data-skin=fun] .pcard,html[data-skin=fun] .pcard .muted,html[data-skin=sketch] .pcard,html[data-skin=sketch] .pcard .muted{color:#14213d}
+  html[data-skin=sketch] .imgbtn .bt{color:#14213d;-webkit-text-stroke:0;text-shadow:none}
+  html[data-skin=sketch][dir=rtl] .imgbtn .bt{-webkit-text-stroke:0}
+  html[data-skin=sketch] .home .logout,html[data-skin=sketch] .foot{color:#000;text-shadow:none}
+  html[data-skin=sketch] button.sel{color:#000;-webkit-text-stroke:4px #fff;paint-order:stroke fill;text-shadow:none}
+  html[data-skin=fun] .pcard .ptxt,html[data-skin=dark] .pcard .ptxt,html[data-skin=sketch] .pcard .ptxt{unicode-bidi:plaintext}
   .pcard>span:first-child{flex:0 0 auto}
   .pcard img{width:calc(var(--hb)*var(--avs))!important;height:calc(var(--hb)*var(--avs))!important}
   .pcard .pedit{position:absolute;right:calc(var(--hb)*-.04);bottom:calc(var(--hb)*-.04);background:#fff;color:#14213d;border-radius:50%;width:calc(var(--hb)*.2);height:calc(var(--hb)*.2);font-size:calc(var(--hb)*.12);display:flex;align-items:center;justify-content:center;text-shadow:none}
@@ -133,7 +139,7 @@
   .tile .tphoto img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
   .tile .tlab{font-weight:700;font-size:17px;line-height:1.15}
   .tile .tsub{font-size:12px;font-weight:700;color:#fff;background:#6b6b6b;border-radius:10px;padding:2px 8px;align-self:center}
-  html[data-skin=sticker] .tile .tphoto,html[data-skin=fun] .tile .tphoto,html[data-skin=dark] .tile .tphoto{background:none;border:0;border-radius:12px}
+  html[data-skin=sticker] .tile .tphoto,html[data-skin=fun] .tile .tphoto,html[data-skin=dark] .tile .tphoto,html[data-skin=sketch] .tile .tphoto{background:none;border:0;border-radius:12px}
   .tile.off{cursor:default;filter:grayscale(1);opacity:.8;box-shadow:0 3px 0 rgba(0,0,0,.18)}
   .tile:disabled{cursor:default}
   /* Custom challenge builder */
@@ -191,7 +197,7 @@ const WORDS = {
 };
 const cnt = (n, w) => { n = Number(n); const f = WORDS[w]; if (!IS_AR) return n + ' ' + f.en[n === 1 ? 0 : 1]; return n === 1 ? f.ar[0] : n === 2 ? f.ar[1] : n >= 3 && n <= 10 ? n + ' ' + f.ar[2] : n + ' ' + f.ar[3]; };
 const ARW = IS_AR ? '←' : '→';
-const SKINS = [{ id: 'sticker', name: 'Sporty', txt: 1 }, { id: 'fun', name: 'Fun (light)', txt: 1 }, { id: 'dark', name: 'Sophisticated (dark)', txt: 1 }];
+const SKINS = [{ id: 'sticker', name: 'Sporty', txt: 1 }, { id: 'fun', name: 'Fun (light)', txt: 1 }, { id: 'dark', name: 'Sophisticated (dark)', txt: 1 }, { id: 'sketch', name: 'Sketch', txt: 1 }];
 const SKIN = (() => { try { const k = localStorage.getItem('x21_skin'); return SKINS.some(x => x.id === k) ? k : 'sticker'; } catch (e) { return 'sticker'; } })();
 const SKTXT = !!(SKINS.find(k => k.id === SKIN) || {}).txt;   // skins whose buttons carry no words: the app writes them
 document.documentElement.dataset.skin = SKIN;
