@@ -30,7 +30,7 @@
 <style>
   /* ---- 11x21 design system (applies to every page) ---- */
   :root{
-    --w:min(492px,calc(100vw - 28px));
+    --w:min(492px,calc(100vw - 28px)); --pw:.736; --pasp:2.759; --avs:.56;
     --pitch:#2e7d32; --pitch-dark:#1b5e20; --paper:#fbf6ea; --ink:#14213d;
     --green:#4caf50; --pink:#ef6c8f; --blue:#2196f3; --amber:#ffb000; --purple:#8e5ce6;
     --radius:18px; --shadow:0 6px 0 rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.25);
@@ -76,12 +76,19 @@
   .imgbtn:active{transform:translateY(2px);box-shadow:none}
   .imgbtn img{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 4px rgba(0,0,0,.28))}
   .imgbtn .tag{position:absolute;top:-6px;right:4px;width:20px;height:20px;font-size:0;padding:0;border-radius:50%;background:#e53935;box-shadow:0 0 0 3px #fff,0 2px 6px rgba(0,0,0,.35)}
-  .pcard{background:var(--pbanner) center/100% 100% no-repeat;aspect-ratio:800/290;width:calc(var(--w)*.736);box-sizing:border-box;margin-left:auto;margin-right:auto;display:flex;align-items:center;gap:calc(var(--w)*.022);padding:0 calc(var(--w)*.05);color:#fff;text-shadow:none;filter:drop-shadow(0 4px 4px rgba(0,0,0,.28));margin-bottom:6px}
+  .pcard{background:var(--pbanner) center/100% 100% no-repeat;aspect-ratio:var(--pasp);width:calc(var(--w)*var(--pw));box-sizing:border-box;margin-left:auto;margin-right:auto;display:flex;align-items:center;gap:calc(var(--w)*.022);padding:0 calc(var(--w)*.05);color:#fff;text-shadow:none;filter:drop-shadow(0 4px 4px rgba(0,0,0,.28));margin-bottom:6px}
   .pcard .muted{color:#fff}
   /* Profile banner: everything is sized from the banner height (--hb), so it always fits */
-  .pcard{--hb:calc(var(--w)*.736*.3625)}
+  .pcard{--hb:calc(var(--w)*var(--pw)/var(--pasp));--pwid:calc(var(--w)*var(--pw))}
+  html[data-skin=fun],html[data-skin=dark]{--pw:.92;--pasp:3.52;--avx:.184;--tx:.43;--avs:.7}
+  html[data-skin=dark]{--pasp:3.48;--avx:.163;--tx:.385}
+  /* these two banners have their own picture ring and badge: the avatar sits inside the ring, the name starts after the badge */
+  html[data-skin=fun] .pcard,html[data-skin=dark] .pcard{position:relative;direction:ltr;padding:0 calc(var(--pwid)*.04) 0 calc(var(--pwid)*var(--tx))}
+  html[data-skin=fun] .pcard>span:first-child,html[data-skin=dark] .pcard>span:first-child{position:absolute!important;left:calc(var(--pwid)*var(--avx));top:46%;transform:translate(-50%,-50%)}
+  html[data-skin=fun] .pcard,html[data-skin=fun] .pcard .muted{color:#14213d}
+  html[data-skin=fun] .pcard .ptxt,html[data-skin=dark] .pcard .ptxt{unicode-bidi:plaintext}
   .pcard>span:first-child{flex:0 0 auto}
-  .pcard img{width:calc(var(--hb)*.56)!important;height:calc(var(--hb)*.56)!important}
+  .pcard img{width:calc(var(--hb)*var(--avs))!important;height:calc(var(--hb)*var(--avs))!important}
   .pcard .pedit{position:absolute;right:calc(var(--hb)*-.04);bottom:calc(var(--hb)*-.04);background:#fff;color:#14213d;border-radius:50%;width:calc(var(--hb)*.2);height:calc(var(--hb)*.2);font-size:calc(var(--hb)*.12);display:flex;align-items:center;justify-content:center;text-shadow:none}
   .pcard .ptxt{flex:1;min-width:0}
   .pcard .pname{display:block;font-size:calc(var(--hb)*.17);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -89,9 +96,13 @@
   .pcard button.small{flex:0 0 auto;font-size:calc(var(--hb)*.1);line-height:1.2;padding:calc(var(--hb)*.045) calc(var(--hb)*.08);margin:0!important;border-width:2px;text-align:center}
   .fixrow{display:flex;align-items:center;gap:10px;background:var(--fbanner) center/100% 100% no-repeat;min-height:64px;padding:8px 8% ;margin:6px 0;font-weight:600;color:var(--ink)}
   .fixrow input{width:auto;margin:0}
-  .logobox{position:relative;display:inline-block;line-height:0}
-  .logobox img{height:116px;width:auto;display:block}
-  .tag2{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);white-space:nowrap;font-family:'Fredoka',sans-serif;font-weight:700;font-size:10.5px;line-height:1;letter-spacing:2px;color:#fff;background:#14213d;border:2px solid #fff;border-radius:10px;padding:3px 9px 4px;text-shadow:none;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+  .logobox{position:relative;display:inline-block;line-height:0;margin-bottom:8px}
+  .logobox img{height:184px;width:auto;display:block}
+  .logotxt{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .logotxt text{text-shadow:none;font-family:'Fredoka',sans-serif;font-weight:700;font-size:62px;letter-spacing:3px;fill:#fff;stroke:#0d2a63;stroke-width:8px;paint-order:stroke fill;stroke-linejoin:round}
+  html[dir=rtl] .logotxt text{font-size:96px;letter-spacing:0}
+  .tag2{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);white-space:nowrap;font-family:'Fredoka',sans-serif;font-weight:700;font-size:10.5px;line-height:1;letter-spacing:2px;color:#fff;background:#14213d;border:2px solid #fff;border-radius:10px;padding:3px 9px 4px;text-shadow:none;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+  html[dir=rtl] .tag2,html[dir=rtl] .tagline,html[dir=rtl] h1{letter-spacing:0}
   .tagline{font-family:'Fredoka',sans-serif;font-weight:700;font-size:19px;letter-spacing:3px;color:#fff;background:rgba(20,33,61,.78);display:table;margin:-2px auto 0;padding:1px 16px 3px;border-radius:14px;text-shadow:none}
   input[type=checkbox]{-webkit-appearance:none;appearance:none;width:26px!important;height:26px;flex:0 0 26px;margin:0;padding:0;border:3px solid #14213d;border-radius:8px;background:#fff;position:relative;cursor:pointer}
   input[type=checkbox]:checked{background:#16a34a;border-color:#fff;box-shadow:0 0 0 2px #14213d}
@@ -105,6 +116,8 @@
   body:has(.home){padding-bottom:10px}
   .home .imgbtn{width:92%;margin:6px auto}
   .home .imgbtn img{width:100%;height:auto}
+  .imgbtn .bt{position:absolute;left:50%;right:4%;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:'Fredoka',sans-serif;font-weight:700;font-size:clamp(14px,calc(var(--w)*.045),21px);line-height:1.12;color:#fff;-webkit-text-stroke:5px #14213d;paint-order:stroke fill;text-shadow:none;pointer-events:none}
+  html[dir=rtl] .imgbtn .bt{font-size:clamp(16px,calc(var(--w)*.054),25px);-webkit-text-stroke:6px #14213d}
   .home .logout{display:block;margin:8px auto 0;background:none;border:0;box-shadow:none;color:#fff;text-decoration:underline;font-size:14px;width:auto;padding:4px 10px;text-shadow:0 1px 0 rgba(0,0,0,.5)}
   .fx{flex:1;min-width:0;line-height:1.2}
   .fxn{display:flex;align-items:center;gap:5px;white-space:nowrap}
@@ -120,6 +133,7 @@
   .tile .tphoto img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
   .tile .tlab{font-weight:700;font-size:17px;line-height:1.15}
   .tile .tsub{font-size:12px;font-weight:700;color:#fff;background:#6b6b6b;border-radius:10px;padding:2px 8px;align-self:center}
+  html[data-skin=fun] .tile .tphoto,html[data-skin=dark] .tile .tphoto{background:none;border:0;border-radius:12px}
   .tile.off{cursor:default;filter:grayscale(1);opacity:.8;box-shadow:0 3px 0 rgba(0,0,0,.18)}
   .tile:disabled{cursor:default}
   /* Custom challenge builder */
@@ -177,10 +191,14 @@ const WORDS = {
 };
 const cnt = (n, w) => { n = Number(n); const f = WORDS[w]; if (!IS_AR) return n + ' ' + f.en[n === 1 ? 0 : 1]; return n === 1 ? f.ar[0] : n === 2 ? f.ar[1] : n >= 3 && n <= 10 ? n + ' ' + f.ar[2] : n + ' ' + f.ar[3]; };
 const ARW = IS_AR ? '←' : '→';
-const SKINS = [{ id: 'sticker', name: 'Sticker' }];
+const SKINS = [{ id: 'sticker', name: 'Sticker' }, { id: 'fun', name: 'Fun (light)', txt: 1 }, { id: 'dark', name: 'Sophisticated (dark)', txt: 1 }];
 const SKIN = (() => { try { const k = localStorage.getItem('x21_skin'); return SKINS.some(x => x.id === k) ? k : 'sticker'; } catch (e) { return 'sticker'; } })();
+const SKTXT = !!(SKINS.find(k => k.id === SKIN) || {}).txt;   // skins whose buttons carry no words: the app writes them
+document.documentElement.dataset.skin = SKIN;
 const ART = n => `skins/${SKIN}/${n}`;
 const ARTL = n => IS_AR ? `skins/${SKIN}/ar/${n}` : ART(n);   // pictures that contain words have an Arabic twin
+const ARTB = n => SKTXT ? ART(n) : ARTL(n);
+const btxt = k => SKTXT ? `<span class="bt">${t(k)}</span>` : '';
 const img = (n, h, extra = '') => `<img src="${ART(n)}" alt="" style="height:${h}px;vertical-align:middle;${extra}">`;
 document.documentElement.style.setProperty('--pbanner', `url(${ART('banner_player.webp')})`);
 document.documentElement.style.setProperty('--fbanner', `url(${ART('banner_fixture.webp')})`);
@@ -229,7 +247,9 @@ async function loadMe() {
 }
 
 async function init() {
-  $('logo').innerHTML = `<div class="logobox"><img src="${ART('logo.webp')}" alt="11x21"><span class="tag2">${t('prediction game')}</span></div>`;
+  $('logo').innerHTML = `<div class="logobox"><img src="${ART('logo.webp')}" alt="11x21">
+    <svg class="logotxt" viewBox="0 0 1216 1036" aria-hidden="true"><path id="lpath" d="M240,904 Q600,794 960,904" fill="none"/>
+    <text><textPath href="#lpath" startOffset="50%" text-anchor="middle">${IS_AR ? t('prediction game') : t('prediction game').toUpperCase()}</textPath></text></svg></div>`;
   document.querySelector('.foot').textContent = t('Unofficial fan game · not affiliated with any club or league');
   $('pic').onchange = e => setPic(e.target.files[0]);
   const jm = location.hash.match(/^#join=([\w-]+)/);
@@ -438,9 +458,9 @@ async function main() {
       </div>
       <button class="ghost small" onclick="optionsScreen()">Options<br>الخيارات</button>
     </div>
-    <button class="imgbtn" onclick="categoryScreen()"><img src="${ARTL('btn_setup.webp')}" alt="${t('Set up a Challenge')}"></button>
-    <button class="imgbtn" id="b_pred" onclick="predictScreen()"><img src="${ARTL('btn_predict.webp')}" alt="${t('Predict results of Challenges')}"></button>
-    <button class="imgbtn" id="b_res" onclick="scoresScreen()"><img src="${ARTL('btn_results.webp')}" alt="${t('View results of Challenges')}"></button>
+    <button class="imgbtn" onclick="categoryScreen()"><img src="${ARTB('btn_setup.webp')}" alt="${t('Set up a Challenge')}">${btxt('Set up a Challenge')}</button>
+    <button class="imgbtn" id="b_pred" onclick="predictScreen()"><img src="${ARTB('btn_predict.webp')}" alt="${t('Predict results of Challenges')}">${btxt('Predict results of Challenges')}</button>
+    <button class="imgbtn" id="b_res" onclick="scoresScreen()"><img src="${ARTB('btn_results.webp')}" alt="${t('View results of Challenges')}">${btxt('View results of Challenges')}</button>
     <button class="logout" onclick="logout()">${t('Log out')}</button></div>`;
   // The red dots arrive a moment later so the page itself appears instantly.
   try {
@@ -953,7 +973,7 @@ function setSkin(id) { try { localStorage.setItem('x21_skin', id); } catch (e) {
 /* ---------- Middle page: what do you want to predict? ---------- */
 
 const catTile = (label, sub, on, click, photo) => `<button class="tile ${on ? 'on' : 'off'}" ${on ? `onclick="${click}"` : 'disabled'}>
-  <span class="tphoto"><img src="cats/${photo}.webp" alt="" onerror="this.remove()"></span>
+  <span class="tphoto"><img src="${SKTXT ? ART('cat_' + photo + '.webp') : 'cats/' + photo + '.webp'}" alt="" onerror="this.remove()"></span>
   <span class="tlab">${label}</span>${sub ? `<span class="tsub">${sub}</span>` : ''}</button>`;
 
 function categoryScreen() {
