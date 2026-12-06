@@ -37,7 +37,7 @@
   }
   body{
     font-family:'Fredoka',system-ui,sans-serif; max-width:520px; min-height:100vh; box-sizing:border-box;
-    background:var(--pitch);
+    background:transparent;
     color:var(--ink); padding:14px 14px 90px;
   }
   /* Pitch lives on its own pinned layer: iOS ignores background-attachment:fixed, this works on every phone browser */
@@ -87,6 +87,13 @@
   html[data-skin=fun] .pcard,html[data-skin=dark] .pcard,html[data-skin=sketch] .pcard{position:relative;direction:ltr;padding:0 calc(var(--pwid)*var(--pr)) 0 calc(var(--pwid)*var(--tx))}
   html[data-skin=fun] .pcard>span:first-child,html[data-skin=dark] .pcard>span:first-child,html[data-skin=sketch] .pcard>span:first-child{position:absolute!important;left:calc(var(--pwid)*var(--avx));top:var(--avy);transform:translate(-50%,-50%)}
   html[data-skin=sketch] .pcard>span:first-child img{background:#fff;border-radius:50%}
+  html[data-skin=sketch] .pcard>span:first-child img[src*="avatar_default"]{visibility:hidden}
+  /* Page edge / pull-to-refresh colour per skin: matches the top and bottom of each background */
+  html{background:#2e7d32}
+  html[data-skin=sticker]{background:#3a8f2a}
+  html[data-skin=fun]{background:linear-gradient(#1bb8fd 50%,#18a345 50%)}
+  html[data-skin=dark]{background:linear-gradient(#351b65 50%,#2a175b 50%)}
+  html[data-skin=sketch]{background:#f7f7f6}
   html[data-skin=fun] .pcard,html[data-skin=fun] .pcard .muted,html[data-skin=sketch] .pcard,html[data-skin=sketch] .pcard .muted{color:#14213d}
   html[data-skin=sketch] .imgbtn .bt{color:#14213d;-webkit-text-stroke:0;text-shadow:none}
   html[data-skin=sketch][dir=rtl] .imgbtn .bt{-webkit-text-stroke:0}
