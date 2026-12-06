@@ -419,7 +419,7 @@ async function main() {
       <div style="flex:1">
         <b style="font-size:20px">${esc(me.name)}</b>
         <div class="muted" style="font-size:14px;margin-top:2px">${t('Player number')} <b>${me.player_number}</b></div>
-        <button class="ghost small" onclick="optionsScreen()" style="margin-top:4px">${t('Options')}</button>
+        <button class="ghost small" onclick="optionsScreen()" style="margin-top:4px">Options · الخيارات</button>
       </div>
     </div>
     <button class="imgbtn" onclick="categoryScreen()"><img src="${ARTL('btn_setup.webp')}" alt="${t('Set up a Challenge')}"></button>
@@ -920,8 +920,8 @@ function scoreCard(cid, ch, B) {
 /* ---------- Options ---------- */
 
 function optionsScreen() {
-  app.innerHTML = `<div class="sec" style="margin-top:0">${t('Options')}</div>
-    <div class="card"><b>${t('Language')}</b>
+  app.innerHTML = `<div class="sec" style="margin-top:0">Options · الخيارات</div>
+    <div class="card"><b>Language · اللغة</b>
       <button class="${!IS_AR ? 'sel' : 'ghost'}" onclick="setLang('en')">English${!IS_AR ? ' ✓' : ''}</button>
       <button class="${IS_AR ? 'sel' : 'ghost'}" onclick="setLang('ar')">العربية${IS_AR ? ' ✓' : ''}</button>
     </div>
